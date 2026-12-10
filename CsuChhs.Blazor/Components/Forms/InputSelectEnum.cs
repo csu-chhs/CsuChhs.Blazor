@@ -1,4 +1,5 @@
 ﻿using System.ComponentModel.DataAnnotations;
+using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Reflection;
 using Microsoft.AspNetCore.Components;
@@ -21,7 +22,7 @@ namespace CsuChhs.Blazor.Components.Forms
             builder.AddMultipleAttributes(1, AdditionalAttributes);
             builder.AddAttribute(2, "class", CssClass);
             builder.AddAttribute(3, "value", BindConverter.FormatValue(CurrentValueAsString));
-            builder.AddAttribute(4, "onchange", EventCallback.Factory.CreateBinder<string>(this, value => CurrentValueAsString = value, CurrentValueAsString, null));
+            builder.AddAttribute(4, "onchange", EventCallback.Factory.CreateBinder<string>(this, value => CurrentValueAsString = value, CurrentValueAsString ?? string.Empty, null));
 
             // Add default null option
             builder.OpenElement(5, "option");
@@ -46,12 +47,16 @@ namespace CsuChhs.Blazor.Components.Forms
             builder.CloseElement(); // close the select element
         }
 
-        protected override bool TryParseValueFromString(string? value, out TEnum result, out string validationErrorMessage)
+        protected override bool TryParseValueFromString(
+            string? value,
+            [MaybeNullWhen(false)] out TEnum result,
+            [NotNullWhen(false)] out string? validationErrorMessage)
         {
             // Let's Blazor convert the value for us 😊
-            if (BindConverter.TryConvertTo(value, CultureInfo.CurrentCulture, out TEnum parsedValue))
+            if (BindConverter.TryConvertTo(value, CultureInfo.CurrentCulture, out TEnum? parsedValue))
             {
-                result = parsedValue;
+                // For nullable enums TryConvertTo can succeed with null, which is a valid "no selection".
+                result = parsedValue!;
                 validationErrorMessage = null;
                 return true;
             }
@@ -62,7 +67,8 @@ namespace CsuChhs.Blazor.Components.Forms
                 var nullableType = Nullable.GetUnderlyingType(typeof(TEnum));
                 if (nullableType != null)
                 {
-                    result = default;
+                    // default(TEnum) is null for Nullable<T>, which is the intended "no selection" result.
+                    result = default!;
                     validationErrorMessage = null;
                     return true;
                 }
@@ -80,16 +86,17 @@ namespace CsuChhs.Blazor.Components.Forms
         private string GetDisplayName(TEnum value)
         {
             // Read the Display attribute name
-            var member = value.GetType().GetMember(value.ToString())[0];
-            var displayAttribute = member.GetCustomAttribute<DisplayAttribute>();
+            var name = value?.ToString() ?? string.Empty;
+            var member = value?.GetType().GetMember(name).FirstOrDefault();
+            var displayAttribute = member?.GetCustomAttribute<DisplayAttribute>();
             if (displayAttribute != null)
             {
-                return displayAttribute.GetName();
+                return displayAttribute.GetName() ?? name;
             }
 
             // Require the NuGet package Humanizer.Core
             // <PackageReference Include = "Humanizer.Core" Version = "2.8.26" />
-            return value.ToString();
+            return name;
         }
 
         // Get the actual enum type. It unwrap Nullable<T> if needed
@@ -117,7 +124,7 @@ namespace CsuChhs.Blazor.Components.Forms
 
             foreach (TEnum value in Enum.GetValues(enumType))
             {
-                enumDict.Add(value.ToString(), GetDisplayName(value));
+                enumDict.Add(value?.ToString() ?? string.Empty, GetDisplayName(value));
             }
 
             return enumDict.OrderBy(s => s.Value)
