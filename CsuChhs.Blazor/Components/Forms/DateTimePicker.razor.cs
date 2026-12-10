@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Linq.Expressions;
 using Microsoft.AspNetCore.Components;
@@ -11,8 +12,8 @@ namespace CsuChhs.Blazor.Components.Forms
     {
         private readonly EventHandler<ValidationStateChangedEventArgs> _validationStateChangedHandler;
         private bool _previousParsingAttemptFailed;
-        private ValidationMessageStore _parsingValidationMessages;
-        private Type _nullableUnderlyingType;
+        private ValidationMessageStore? _parsingValidationMessages;
+        private Type? _nullableUnderlyingType;
         private int _month;
         private int _year;
 
@@ -32,20 +33,20 @@ namespace CsuChhs.Blazor.Components.Forms
         }
 
         [Inject]
-        protected IJSRuntime JSRuntime { get; set; }
+        protected IJSRuntime JSRuntime { get; set; } = default!;
 
         [Parameter(CaptureUnmatchedValues = true)]
-        public IReadOnlyDictionary<string, object> AdditionalAttributes { get; set; }
+        public IReadOnlyDictionary<string, object>? AdditionalAttributes { get; set; }
 
 
         [Parameter]
-        public TValue Value { get; set; }
+        public TValue? Value { get; set; }
 
         [Parameter]
-        public EventCallback<TValue> ValueChanged { get; set; }
+        public EventCallback<TValue?> ValueChanged { get; set; }
 
         [Parameter]
-        public Expression<Func<TValue>> ValueExpression { get; set; }
+        public Expression<Func<TValue>>? ValueExpression { get; set; }
 
 
         [Parameter]
@@ -76,7 +77,7 @@ namespace CsuChhs.Blazor.Components.Forms
         public FieldIdentifier FieldIdentifier { get; set; }
 
         [CascadingParameter]
-        public EditContext EditContext { get; set; }
+        public EditContext? EditContext { get; set; }
 
 
         protected List<string> Headers { get; set; }
@@ -180,8 +181,13 @@ namespace CsuChhs.Blazor.Components.Forms
 
         protected override void OnInitialized()
         {
-            if (FieldIdentifier.Equals(default))
+            if (FieldIdentifier.Equals(default(FieldIdentifier)))
+            {
+                if (ValueExpression == null)
+                    throw new InvalidOperationException($"{GetType()} requires a {nameof(ValueExpression)} parameter.");
+
                 FieldIdentifier = FieldIdentifier.Create(ValueExpression);
+            }
 
             _nullableUnderlyingType = Nullable.GetUnderlyingType(typeof(TValue));
         }
@@ -190,14 +196,24 @@ namespace CsuChhs.Blazor.Components.Forms
         {
             if (firstRender)
             {
-                await JSRuntime.InvokeAsync<object>("BlazorControls.preventEnter", DateTimeInput, true);
+                try
+                {
+                    await JSRuntime.InvokeVoidAsync("BlazorControls.preventEnter", DateTimeInput, true);
+                }
+                catch (JSDisconnectedException)
+                {
+                    // Circuit went away before the first render completed; nothing to attach to.
+                }
+                catch (TaskCanceledException)
+                {
+                }
             }
 
             await base.OnAfterRenderAsync(firstRender);
         }
 
 
-        protected void SetValue(TValue value)
+        protected void SetValue(TValue? value)
         {
             var isEqual = EqualityComparer<TValue>.Default.Equals(value, Value);
             if (isEqual)
@@ -211,7 +227,7 @@ namespace CsuChhs.Blazor.Components.Forms
         protected TValue GetValueOrToday()
         {
             if (!EqualityComparer<TValue>.Default.Equals(Value, default))
-                return Value;
+                return Value!; // non-default checked above
 
             var targetType = Nullable.GetUnderlyingType(typeof(TValue)) ?? typeof(TValue);
 
@@ -485,7 +501,7 @@ namespace CsuChhs.Blazor.Components.Forms
         }
 
 
-        private void SyncDate(TValue value)
+        private void SyncDate(TValue? value)
         {
             bool isDefault;
 
@@ -559,7 +575,7 @@ namespace CsuChhs.Blazor.Components.Forms
 
         private bool IsDateSelected(DateTime workingDate)
         {
-            TValue value = Value;
+            TValue? value = Value;
 
             switch (value)
             {
@@ -574,7 +590,7 @@ namespace CsuChhs.Blazor.Components.Forms
 
         private bool IsTimeSelected(DateTime workingDate)
         {
-            TValue value = Value;
+            TValue? value = Value;
 
             switch (value)
             {
@@ -593,7 +609,7 @@ namespace CsuChhs.Blazor.Components.Forms
 
         }
 
-        private string FormatValueAsString(TValue value)
+        private string FormatValueAsString(TValue? value)
         {
             // show empty with default value
             if (EqualityComparer<TValue>.Default.Equals(default, Value))
@@ -621,7 +637,7 @@ namespace CsuChhs.Blazor.Components.Forms
             }
         }
 
-        private bool TryParseValueFromString(string value, out TValue result, out string validationErrorMessage)
+        private bool TryParseValueFromString(string? value, out TValue? result, [System.Diagnostics.CodeAnalysis.NotNullWhen(false)] out string? validationErrorMessage)
         {
 
             var targetType = Nullable.GetUnderlyingType(typeof(TValue)) ?? typeof(TValue);
@@ -645,7 +661,7 @@ namespace CsuChhs.Blazor.Components.Forms
             return false;
         }
 
-        private bool TryParseDateTime(string value, out TValue result)
+        private bool TryParseDateTime(string? value, out TValue? result)
         {
             var success = DateTime.TryParse(value, out var parsedValue);
 
@@ -654,7 +670,7 @@ namespace CsuChhs.Blazor.Components.Forms
             return success;
         }
 
-        private bool TryParseDateTimeOffset(string value, out TValue result)
+        private bool TryParseDateTimeOffset(string? value, out TValue? result)
         {
             var success = DateTimeOffset.TryParse(value, out var parsedValue);
 
@@ -663,7 +679,7 @@ namespace CsuChhs.Blazor.Components.Forms
             return success;
         }
 
-        private bool TryParseTimeSpan(string value, out TValue result)
+        private bool TryParseTimeSpan(string? value, out TValue? result)
         {
             var success = TimeSpan.TryParse(value, out var parsedValue);
             if (success)
@@ -721,12 +737,12 @@ namespace CsuChhs.Blazor.Components.Forms
 
     public class DatePickerRow
     {
-        public List<DatePickerCell> Cells { get; set; }
+        public List<DatePickerCell> Cells { get; set; } = new();
     }
 
     public class DatePickerCell
     {
-        public string CssClass { get; set; }
+        public string CssClass { get; set; } = string.Empty;
 
         public int Year { get; set; }
         public int Month { get; set; }
@@ -741,12 +757,12 @@ namespace CsuChhs.Blazor.Components.Forms
 
     public class TimePickerSegment
     {
-        public string CssClass { get; set; }
+        public string CssClass { get; set; } = string.Empty;
 
         public int Hour { get; set; }
         public int Minute { get; set; }
 
-        public string Text { get; set; }
+        public string Text { get; set; } = string.Empty;
 
         public bool IsDisabled { get; set; }
         public bool IsSelected { get; set; }

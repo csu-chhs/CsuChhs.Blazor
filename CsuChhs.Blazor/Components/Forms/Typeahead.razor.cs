@@ -10,7 +10,7 @@ namespace CsuChhs.Blazor.Components.Forms
 {
     public class TypeaheadBase<TItem, TValue> : ComponentBase, IDisposable
     {
-        private Timer _debounceTimer;
+        private Timer? _debounceTimer;
 
         public TypeaheadBase()
         {
@@ -24,64 +24,66 @@ namespace CsuChhs.Blazor.Components.Forms
         }
 
         [Inject]
-        protected IJSRuntime JSRuntime { get; set; }
+        protected IJSRuntime JSRuntime { get; set; } = default!;
 
         [CascadingParameter]
-        protected EditContext EditContext { get; set; }
+        protected EditContext? EditContext { get; set; }
 
         [Parameter(CaptureUnmatchedValues = true)]
-        public IReadOnlyDictionary<string, object> AdditionalAttributes { get; set; }
+        public IReadOnlyDictionary<string, object>? AdditionalAttributes { get; set; }
 
         [Parameter]
-        public TValue Value { get; set; }
+        public TValue? Value { get; set; }
 
         [Parameter]
         public EventCallback<TValue> ValueChanged { get; set; }
 
         [Parameter]
-        public Expression<Func<TValue>> ValueExpression { get; set; }
+        public Expression<Func<TValue>>? ValueExpression { get; set; }
 
 
         [Parameter]
-        public IList<TValue> Values { get; set; }
+        public IList<TValue>? Values { get; set; }
 
         [Parameter]
         public EventCallback<IList<TValue>> ValuesChanged { get; set; }
 
         [Parameter]
-        public Expression<Func<IList<TValue>>> ValuesExpression { get; set; }
+        public Expression<Func<IList<TValue>>>? ValuesExpression { get; set; }
 
 
         [Parameter]
-        public string Placeholder { get; set; }
+        public string? Placeholder { get; set; }
 
         [Parameter]
         public string SearchPlaceholder { get; set; }
 
         [Parameter]
-        public IReadOnlyCollection<TItem> Items { get; set; }
+        public IReadOnlyCollection<TItem>? Items { get; set; }
 
         [Parameter]
-        public Func<string, Task<IEnumerable<TItem>>> SearchMethod { get; set; }
+        [EditorRequired]
+        public Func<string, Task<IEnumerable<TItem>>> SearchMethod { get; set; } = default!; // validated in OnInitialized
 
         [Parameter]
-        public Func<TItem, TValue> ConvertMethod { get; set; }
+        // Defaulted in OnInitialized when TItem == TValue.
+        public Func<TItem, TValue> ConvertMethod { get; set; } = default!;
 
 
         [Parameter]
-        public RenderFragment NoRecordsTemplate { get; set; }
+        public RenderFragment NoRecordsTemplate { get; set; } = default!; // defaulted in OnInitialized
 
         [Parameter]
-        public RenderFragment LoadingTemplate { get; set; }
+        public RenderFragment LoadingTemplate { get; set; } = default!; // defaulted in OnInitialized
 
         [Parameter]
-        public RenderFragment<TItem> ResultTemplate { get; set; }
+        public RenderFragment<TItem> ResultTemplate { get; set; } = default!; // defaulted in OnInitialized
 
         [Parameter]
-        public RenderFragment<TValue> SelectedTemplate { get; set; }
+        public RenderFragment<TValue> SelectedTemplate { get; set; } = default!; // defaulted in OnInitialized
 
         [Parameter]
-        public RenderFragment FooterTemplate { get; set; }
+        public RenderFragment? FooterTemplate { get; set; }
 
 
         [Parameter]
@@ -109,7 +111,7 @@ namespace CsuChhs.Blazor.Components.Forms
         public ElementReference SearchInput { get; set; }
 
 
-        private string _searchText;
+        private string _searchText = string.Empty;
 
         public string SearchText
         {
@@ -120,7 +122,7 @@ namespace CsuChhs.Blazor.Components.Forms
 
                 if (value.Length == 0)
                 {
-                    _debounceTimer.Stop();
+                    _debounceTimer?.Stop();
                     SearchResults.Clear();
                     SelectedIndex = -1;
 
@@ -128,8 +130,8 @@ namespace CsuChhs.Blazor.Components.Forms
                 }
                 else if (value.Length >= MinimumLength)
                 {
-                    _debounceTimer.Stop();
-                    _debounceTimer.Start();
+                    _debounceTimer?.Stop();
+                    _debounceTimer?.Start();
                 }
             }
         }
@@ -147,7 +149,7 @@ namespace CsuChhs.Blazor.Components.Forms
                 if (typeof(TItem) != typeof(TValue))
                     throw new InvalidOperationException($"{GetType()} requires a {nameof(ConvertMethod)} parameter.");
 
-                ConvertMethod = item => item is TValue value ? value : default;
+                ConvertMethod = item => item is TValue value ? value : default!;
             }
 
             if (SelectedTemplate == null)
@@ -163,10 +165,20 @@ namespace CsuChhs.Blazor.Components.Forms
                 LoadingTemplate = builder => builder.AddContent(0, "Loading ...");
 
 
-            if (FieldIdentifier.Equals(default))
-                FieldIdentifier = IsMultiselect()
-                    ? FieldIdentifier.Create(ValuesExpression)
-                    : FieldIdentifier.Create(ValueExpression);
+            if (FieldIdentifier.Equals(default(FieldIdentifier)))
+            {
+                if (IsMultiselect())
+                {
+                    FieldIdentifier = FieldIdentifier.Create(ValuesExpression!);
+                }
+                else
+                {
+                    if (ValueExpression == null)
+                        throw new InvalidOperationException($"{GetType()} requires a {nameof(ValueExpression)} or {nameof(ValuesExpression)} parameter.");
+
+                    FieldIdentifier = FieldIdentifier.Create(ValueExpression);
+                }
+            }
 
             _debounceTimer = new Timer();
             _debounceTimer.Interval = Debounce;
@@ -175,7 +187,7 @@ namespace CsuChhs.Blazor.Components.Forms
         }
 
 
-        public async void Search(object source, ElapsedEventArgs e)
+        public async void Search(object? source, ElapsedEventArgs e)
         {
             Loading = true;
             await InvokeAsync(StateHasChanged);
@@ -242,8 +254,8 @@ namespace CsuChhs.Blazor.Components.Forms
             SearchMode = true;
             await Task.Delay(250);
 
-            await JSRuntime.InvokeAsync<object>("BlazorControls.setFocus", SearchInput);
-            await JSRuntime.InvokeAsync<object>("BlazorControls.preventEnter", SearchInput, true);
+            await TryInvokeJsAsync("BlazorControls.setFocus", SearchInput);
+            await TryInvokeJsAsync("BlazorControls.preventEnter", SearchInput, true);
         }
 
         public async Task HandleBlur()
@@ -255,7 +267,7 @@ namespace CsuChhs.Blazor.Components.Forms
             Loading = false;
 
             // cleanup event handler
-            await JSRuntime.InvokeAsync<object>("BlazorControls.preventEnter", SearchInput, false);
+            await TryInvokeJsAsync("BlazorControls.preventEnter", SearchInput, false);
         }
 
         public async Task HandleKeydown(KeyboardEventArgs args)
@@ -321,6 +333,21 @@ namespace CsuChhs.Blazor.Components.Forms
             _debounceTimer?.Dispose();
         }
 
+
+        // JS calls can race with component disposal or circuit teardown; those failures are expected and ignorable.
+        private async Task TryInvokeJsAsync(string identifier, params object?[] args)
+        {
+            try
+            {
+                await JSRuntime.InvokeVoidAsync(identifier, args);
+            }
+            catch (JSDisconnectedException)
+            {
+            }
+            catch (TaskCanceledException)
+            {
+            }
+        }
 
         private void MoveSelection(int count)
         {

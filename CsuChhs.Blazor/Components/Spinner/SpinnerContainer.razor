@@ -6,8 +6,8 @@
 
 @code {
 
-    [Parameter] public RenderFragment ChildContent { get; set; }
-    [Parameter] public string BaseCss { get; set; }
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+    [Parameter] public string? BaseCss { get; set; }
     string CssClass =>
         CssBuilder.Default(BaseCss)
             .AddClass("sk-center", Center)

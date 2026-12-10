@@ -14,10 +14,11 @@
     public int? Width { get; set; }
 
     [Parameter]
-    public string ClassName { get; set; }
+    public string? ClassName { get; set; }
 
     [Parameter]
-    public string ImageServicePath { get; set; }
+    [EditorRequired]
+    public string ImageServicePath { get; set; } = string.Empty;
 
     [Parameter] public string Alt { get; set; } = string.Empty;
 
