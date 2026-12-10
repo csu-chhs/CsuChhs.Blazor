@@ -5,7 +5,7 @@ namespace CsuChhs.Blazor.Components.Auth
     public class RedirectToLocalLogin : ComponentBase
     {
         [Inject]
-        protected NavigationManager NavigationManager { get; set; }
+        protected NavigationManager NavigationManager { get; set; } = default!;
 
         protected override void OnAfterRender(bool firstRender)
         {
