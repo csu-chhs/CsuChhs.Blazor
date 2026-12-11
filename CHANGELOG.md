@@ -2,6 +2,12 @@
 
 ## Csu.Chhs.Blazor
 
+### 2.0.1
+- Add PDB
+
+### 2.0.0
+- Net 11
+
 ### 1.0.22
 - Remove CKEditor. Use Radzen instead.
 
